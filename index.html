@@ -119,6 +119,7 @@ h2{font:400 28px/1.15 "Young Serif",Georgia,serif;margin:0 0 12px}
 const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/legacy/build/";
 const $ = id => document.getElementById(id);
 let files = [], book = null, pdfjs = null, downloads = null;
+const selfHosted = !window.claude;          // running on your own website rather than inside Claude
 
 /* ---------- small helpers ---------- */
 const esc = s => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -701,8 +702,9 @@ function showResult() {
     book.blocks.map(b => blockHtml(b, src)).join("\n");
   $("preview").parentElement.scrollTop = 0;
   $("empty").hidden = true; $("result").hidden = false;
-  $("save").hidden = !downloads;
+  $("save").hidden = !(downloads || selfHosted);
   $("saveNote").textContent = downloads ? "On iPhone, choose Books from the share sheet. On a Mac, double-click the file."
+    : selfHosted ? "On iPhone, open the download and choose Books. On a Mac, double-click the file."
     : "Downloads aren't available in this view. Open this page in claude.ai to save the EPUB.";
   $("result").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
@@ -713,8 +715,15 @@ $("preview").addEventListener("click", e => {
   document.getElementById(a.getAttribute("href").slice(1))?.scrollIntoView({ block: "start" });
 });
 $("save").addEventListener("click", async () => {
-  if (!book || !downloads) return;
+  if (!book || !(downloads || selfHosted)) return;
   const name = book.title.replace(/[\\/:*?"<>|]+/g, "").trim() + ".epub";
+  if (!downloads) {                       // hosted on a normal website: a plain browser download
+    const url = URL.createObjectURL(book.epub), a = document.createElement("a");
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    $("saveNote").textContent = "Downloaded. On iPhone, open it from Downloads and choose Books.";
+    return;
+  }
   try { await downloads.save({ filename: name, data: book.epub }); $("saveNote").textContent = "Saved. On iPhone, pick Books from the share sheet."; }
   catch (e) {
     const c = e?.code;
@@ -732,5 +741,6 @@ $("again").addEventListener("click", () => {
 }
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+   <p>Courtesy of ExclusiveMagic.com</p>
 </body>
 </html>
