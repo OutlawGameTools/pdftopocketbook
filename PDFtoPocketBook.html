@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF to Pocket Book</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+/* VOICE: a quiet bookbinder's bench — practical, a little theatrical, like the magic books it rebinds
+   IDEA: a bindery: loose PDF leaves go in at the top, a pocket-sized bound book comes out below
+   PICTURE: the working tool itself — the drop tray, then the finished book open in a phone-sized page
+   COLOUR and TYPE: deep aubergine bookcloth, white paper, one vermilion accent; Young Serif + Source Sans 3
+   LAYOUT: one column, tray first; result = stats + download beside a phone-width reading preview */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#140b18);--ink:light-dark(#1d1320,#f1ebf3);--soft:light-dark(#6a5d6e,#b3a6b8);
+  --cloth:#2b1433;--cloth2:#3d1d48;--paper:light-dark(#ffffff,#1e1323);--line:light-dark(#e6dfe8,#3a2a40);
+  --accent:#e8452c;--ok:light-dark(#2f6b3f,#8fd3a0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1040px;margin:0 auto}
+header.band{background:var(--cloth);color:#fff;padding-bottom:clamp(28px,5vw,64px)}
+h1{font:400 clamp(32px,5vw,48px)/1.05 "Young Serif",Georgia,serif;margin:0 0 8px;text-wrap:balance}
+header p{margin:0;color:#e3d3e8;max-width:60ch}
+.tray{display:block;position:relative;margin-top:24px;border:2px dashed #8a6a94;border-radius:14px;background:var(--cloth2);padding:28px 20px;text-align:center;cursor:pointer;transition:border-color .2s,background .2s}
+.tray.over{border-color:var(--accent);background:#4a2457}
+.tray strong{display:block;font:400 22px/1.2 "Young Serif",Georgia,serif;color:#fff}
+.tray span{color:#d8c6de;font-size:15px}
+.tray input{position:absolute;width:1px;height:1px;opacity:0}
+.leaves{display:flex;gap:6px;justify-content:center;margin-bottom:14px}
+.leaves i{width:34px;height:44px;background:#fff;border-radius:3px;box-shadow:0 3px 0 #0003;transform:rotate(var(--r));position:relative}
+.leaves i::after{content:"";position:absolute;inset:9px 6px auto;height:14px;background:repeating-linear-gradient(#c9b9ce 0 2px,transparent 2px 5px)}
+.files{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:8px}
+.files li{display:flex;align-items:center;gap:8px;background:#ffffff14;border-radius:10px;padding:8px 8px 8px 14px;color:#fff}
+.files .n{flex:1;overflow-wrap:anywhere;font-size:15px}
+.files button{flex:none;width:44px;height:44px;border:0;border-radius:8px;background:#ffffff1f;color:#fff;font-size:18px;cursor:pointer}
+.files button:hover{background:#ffffff33}
+.meta{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:16px}
+.meta label{display:grid;gap:4px;font-size:14px;color:#e3d3e8}
+input[type=text]{font:inherit;font-size:16px;padding:10px 12px;border-radius:8px;border:1px solid #6d4f77;background:#1a0b1f;color:#fff;min-height:44px}
+.check{display:flex!important;align-items:center;gap:8px;grid-column:1/-1}
+.check input{width:20px;height:20px;accent-color:var(--accent)}
+.go{margin-top:18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.btn{font:600 17px/1 "Source Sans 3",sans-serif;border:0;border-radius:10px;padding:0 22px;min-height:48px;cursor:pointer;background:var(--accent);color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.ghost{background:transparent;color:inherit;border:1px solid currentColor}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.status{color:#e3d3e8;font-size:15px}
+.bar{height:6px;border-radius:3px;background:#ffffff22;overflow:hidden;margin-top:12px;display:none}
+.bar b{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+.result{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);gap:clamp(20px,4vw,48px);align-items:start}
+.result[hidden],.empty[hidden]{display:none}
+h2{font:400 28px/1.15 "Young Serif",Georgia,serif;margin:0 0 12px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0}
+.stats div{border-top:2px solid var(--line);padding-top:6px}
+.stats b{display:block;font:400 28px/1.1 "Young Serif",Georgia,serif}
+.stats span{font-size:14px;color:var(--soft)}
+.toc{margin:18px 0 0;padding:0 0 0 18px;color:var(--soft);font-size:15px;max-height:280px;overflow:auto}
+.toc .sub{margin-left:14px;list-style:circle}
+.warn{border-left:4px solid var(--accent);padding:8px 12px;background:light-dark(#fdf0ee,#2a1418);border-radius:4px;margin:12px 0;font-size:15px}
+.note{font-size:14px;color:var(--soft)}
+.phone{border:10px solid var(--cloth);border-radius:34px;height:min(78vh,720px);overflow:auto;background:var(--paper);padding:22px 18px;box-shadow:0 20px 40px -20px #2b143366}
+.book{font:17px/1.55 Georgia,"Times New Roman",serif}
+.book h1{font:700 24px/1.2 Georgia,serif;text-align:center;margin:1.4em 0 .8em}
+.book h2{font:700 20px/1.25 Georgia,serif;margin:1.4em 0 .6em}
+.book h3{font:italic 700 17px/1.3 Georgia,serif;margin:1.2em 0 .5em}
+.book p{margin:0 0 .8em}
+.book .contents ul{list-style:none;padding:0}.book .contents li{margin:.35em 0}.book a{color:var(--accent)}
+.book figure{margin:1em 0;text-align:center}.book img{max-width:100%;height:auto}
+.empty{color:var(--soft);text-align:center;padding:24px 0}
+@media(max-width:760px){.result{grid-template-columns:minmax(0,1fr)}.meta{grid-template-columns:minmax(0,1fr)}.phone{height:70vh}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1>PDF to Pocket Book</h1>
+  <p>Drop in one or more text PDFs (the parts of one book, in order) and get an EPUB that reflows on your phone. Everything runs here in the page; nothing is uploaded.</p>
+  <label class="tray" id="tray">
+    <div class="leaves" aria-hidden="true"><i style="--r:-8deg"></i><i style="--r:2deg"></i><i style="--r:9deg"></i></div>
+    <strong>Drop PDFs here</strong>
+    <span>or tap to choose files</span>
+    <input type="file" id="pick" accept="application/pdf,.pdf" multiple>
+  </label>
+  <ul class="files" id="files"></ul>
+  <div id="opts" hidden>
+    <div class="meta">
+      <label>Title<input type="text" id="title" autocomplete="off"></label>
+      <label>Author<input type="text" id="author" autocomplete="off" placeholder="Optional"></label>
+      <label class="check"><input type="checkbox" id="cover" checked> Use the first page as the cover</label>
+    </div>
+    <div class="go">
+      <button class="btn" id="convert">Make the book</button>
+      <span class="status" id="status"></span>
+    </div>
+    <div class="bar" id="bar"><b></b></div>
+  </div>
+</div></header>
+
+<main class="band"><div class="wrap">
+  <p class="empty" id="empty">Your converted book will appear here with a phone-size preview.</p>
+  <section class="result" id="result" hidden>
+    <div>
+      <h2 id="rtitle"></h2>
+      <div class="stats" id="stats"></div>
+      <div id="warns"></div>
+      <div class="go"><button class="btn" id="save">Download EPUB</button><button class="btn ghost" id="again">Start over</button></div>
+      <p class="note" id="saveNote">On iPhone, choose Books from the share sheet. On a Mac, double-click the file.</p>
+      <ol class="toc" id="toc"></ol>
+    </div>
+    <div class="phone" aria-label="Preview"><div class="book" id="preview"></div></div>
+  </section>
+</div></main>
+
+<script type="module">
+{
+const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/legacy/build/";
+const $ = id => document.getElementById(id);
+let files = [], book = null, pdfjs = null, downloads = null;
+
+/* ---------- small helpers ---------- */
+const esc = s => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ZW = /[​‌‍﻿­]/g;
+const NOISE = /^\(?return to (the )?(top|contents)\)?$|navigation notes|click on one of the above|to return to the top/i;
+const TERM = /[.!?:”"’)\]]$/;
+const median = a => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
+const plainOf = runs => runs.map(r => r.t).join("");
+const norm = s => s.replace(/\W+/g, "").toLowerCase();
+
+const SMALL = new Set("a an the and but or nor for of on in at to by with from as vs via per".split(" "));
+function guessTitle(name, many = files.length > 1) {
+  let s = name.replace(/\.pdf$/i, "").replace(/^[0-9a-f]{8}-/i, "");
+  s = s.replace(/(^|[\s_.-]+)(part|pt|vol|volume|book|chapter|ch)[\s_.-]*\d+$/i, "");
+  if (many) s = s.replace(/[\s_.-]+\d{1,3}$/, "");                        // "Title_2" when it's one of several parts
+  if (!/\s/.test(s) && (s.match(/-/g) || []).length > 1) s = s.replace(/-/g, " ");   // kebab-case
+  s = s.replace(/_+/g, " ").replace(/(?<=[A-Za-z])\.(?=[A-Za-z])/g, " ")
+    .replace(/([a-z])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")     // PascalCase / camelCase
+    .replace(/([A-Za-z]{2,})(\d)/g, "$1 $2").replace(/\s+/g, " ").trim();
+  if (!s) return "Untitled";
+  const letters = s.replace(/[^A-Za-z]/g, ""), uniform = letters === letters.toUpperCase() || letters === letters.toLowerCase();
+  const words = s.split(" ");
+  return words.map((w, i) => {
+    const lw = w.toLowerCase();
+    if (!uniform && /^[A-Z]{2,5}$/.test(w)) return w;                     // keep acronyms like ESP
+    if (!uniform && /[a-z][A-Z]/.test(w)) return w;                       // iPhone, McDonald
+    if (i > 0 && i < words.length - 1 && SMALL.has(lw)) return lw;
+    return lw.replace(/(^|[-'’])([a-z])/g, (m, p, c) => p + c.toUpperCase());
+  }).join(" ");
+}
+
+/* ---------- file list UI ---------- */
+function renderFiles() {
+  $("files").innerHTML = files.map((f, i) => `<li><span class="n">${i + 1}. ${esc(f.name)}</span>
+    <button data-a="up" data-i="${i}" aria-label="Move up">↑</button>
+    <button data-a="down" data-i="${i}" aria-label="Move down">↓</button>
+    <button data-a="del" data-i="${i}" aria-label="Remove">×</button></li>`).join("");
+  $("opts").hidden = !files.length;
+  if (files.length && (!$("title").value || $("title").dataset.auto === "1")) { $("title").value = guessTitle(files[0].name); $("title").dataset.auto = "1"; }
+}
+function addFiles(list) {
+  const pdfs = [...list].filter(f => /\.pdf$/i.test(f.name) || f.type === "application/pdf");
+  files.push(...pdfs);
+  const key = f => f.name.replace(/^[0-9a-f]{8}-/i, "");
+  files.sort((a, b) => key(a).localeCompare(key(b), undefined, { numeric: true }));
+  renderFiles();
+}
+$("files").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const i = +b.dataset.i, a = b.dataset.a;
+  if (a === "del") files.splice(i, 1);
+  if (a === "up" && i > 0) [files[i - 1], files[i]] = [files[i], files[i - 1]];
+  if (a === "down" && i < files.length - 1) [files[i + 1], files[i]] = [files[i], files[i + 1]];
+  if (!files.length) $("title").value = "";
+  renderFiles();
+});
+$("title").addEventListener("input", () => { $("title").dataset.auto = "0"; });
+$("pick").addEventListener("change", e => { addFiles(e.target.files); e.target.value = ""; });
+const tray = $("tray");
+["dragenter", "dragover"].forEach(t => tray.addEventListener(t, e => { e.preventDefault(); tray.classList.add("over"); }));
+["dragleave", "drop"].forEach(t => tray.addEventListener(t, e => { e.preventDefault(); tray.classList.remove("over"); }));
+tray.addEventListener("drop", e => addFiles(e.dataTransfer.files));
+
+function progress(msg, frac) {
+  $("status").textContent = msg;
+  $("bar").style.display = frac == null ? "none" : "block";
+  if (frac != null) $("bar").firstElementChild.style.width = Math.round(frac * 100) + "%";
+}
+
+async function loadPdfjs() {
+  if (pdfjs) return pdfjs;
+  progress("Loading the PDF reader…", 0);
+  const worker = await import(PDFJS + "pdf.worker.min.mjs");
+  globalThis.pdfjsWorker = worker;            // run pdf.js on the main thread (no cross-origin worker)
+  pdfjs = await import(PDFJS + "pdf.min.mjs");
+  pdfjs.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.mjs";
+  return pdfjs;
+}
+
+/* ---------- reading one PDF ---------- */
+function fontStyle(page, id, cache) {
+  if (cache.has(id)) return cache.get(id);
+  let name = "";
+  try { if (page.commonObjs.has(id)) name = page.commonObjs.get(id)?.name || ""; } catch {}
+  const st = { b: /bold|black|heavy|semibold|demi/i.test(name), i: /italic|oblique/i.test(name) };
+  cache.set(id, st);
+  return st;
+}
+
+function imageBoxes(ops, OPS) {
+  const mul = (m, n) => [m[0]*n[0]+m[2]*n[1], m[1]*n[0]+m[3]*n[1], m[0]*n[2]+m[2]*n[3], m[1]*n[2]+m[3]*n[3], m[0]*n[4]+m[2]*n[5]+m[4], m[1]*n[4]+m[3]*n[5]+m[5]];
+  let ctm = [1, 0, 0, 1, 0, 0]; const stack = [], boxes = [];
+  const paint = new Set([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject, OPS.paintJpegXObject].filter(v => v != null));
+  for (let k = 0; k < ops.fnArray.length; k++) {
+    const fn = ops.fnArray[k], args = ops.argsArray[k];
+    if (fn === OPS.save) stack.push(ctm);
+    else if (fn === OPS.restore) ctm = stack.pop() || [1, 0, 0, 1, 0, 0];
+    else if (fn === OPS.transform) ctm = mul(ctm, args);
+    else if (fn === OPS.paintFormXObjectBegin) { stack.push(ctm); if (args?.[0]) ctm = mul(ctm, args[0]); }
+    else if (fn === OPS.paintFormXObjectEnd) ctm = stack.pop() || [1, 0, 0, 1, 0, 0];
+    else if (paint.has(fn)) {
+      const pts = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => [ctm[0]*x + ctm[2]*y + ctm[4], ctm[1]*x + ctm[3]*y + ctm[5]]);
+      const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+      boxes.push([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]);
+    }
+  }
+  return boxes;
+}
+
+// PDF-space rectangle -> canvas pixels (works across pdf.js versions)
+function toView(view, [x0, y0, x1, y1]) {
+  const t = view.transform, pt = (x, y) => [t[0] * x + t[2] * y + t[4], t[1] * x + t[3] * y + t[5]];
+  const [p, q] = [pt(x0, y0), pt(x1, y1)];
+  return [p[0], p[1], q[0], q[1]];
+}
+
+async function readPdf(file, fileIdx, report) {
+  const lib = await loadPdfjs();
+  const task = lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false,
+    useSystemFonts: true, disableFontFace: true });
+  const doc = await task.promise;
+  const pages = [];
+  let chars = 0;
+  for (let p = 1; p <= doc.numPages; p++) {
+    report(`Reading ${file.name}: page ${p} of ${doc.numPages}`, p / doc.numPages);
+    const page = await doc.getPage(p);
+    const vp = page.getViewport({ scale: 1 });
+    const H = vp.viewBox[3], W = vp.viewBox[2];
+    const ops = await page.getOperatorList();          // also loads fonts so we can see bold/italic
+    const tc = await page.getTextContent();
+    const annots = await page.getAnnotations();
+    const tocRects = annots.filter(a => a.subtype === "Link" && (/^_Toc/.test(typeof a.dest === "string" ? a.dest : "") || /#_Toc/.test(a.url || a.unsafeUrl || ""))).map(a => a.rect);
+    const cache = new Map();
+    const raw = [];
+    for (const it of tc.items) {
+      if (!("str" in it)) continue;
+      const s = it.str.replace(ZW, "");
+      if (!s.trim()) continue;
+      const [a, b, c, d, e, f] = it.transform;
+      if (Math.abs(b) > 0.01 || Math.abs(c) > 0.01) continue;           // rotated margin text
+      const size = Math.hypot(c, d) || it.height || 10;
+      const toc = tocRects.some(r => e + it.width / 2 >= r[0] && e + it.width / 2 <= r[2] && f + size / 3 >= r[1] && f + size / 3 <= r[3]);
+      const st = fontStyle(page, it.fontName, cache);
+      raw.push({ s, x: e, y: f, w: it.width, size, b: st.b, i: st.i, toc });
+      chars += s.length;
+    }
+    raw.sort((p1, p2) => p2.y - p1.y || p1.x - p2.x);
+    // embedded pictures (skip tiny marks and full-page backgrounds)
+    const figs = imageBoxes(ops, lib.OPS)
+      .filter(([x0, y0, x1, y1]) => x1 - x0 >= 36 && y1 - y0 >= 36 && (x1 - x0) * (y1 - y0) < W * H * 0.85)
+      .filter((b, i, arr) => arr.findIndex(c => c.every((v, j) => Math.abs(v - b[j]) < 2)) === i);
+    const figImgs = [];
+    if (figs.length) {
+      const scale = 2, view = page.getViewport({ scale });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.ceil(view.width); canvas.height = Math.ceil(view.height);
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, canvas, viewport: view }).promise;
+      for (const bx of figs) {
+        const [ax, ay, bx2, by] = toView(view, bx);
+        const x = Math.max(0, Math.min(ax, bx2)), y = Math.max(0, Math.min(ay, by));
+        const w = Math.min(canvas.width - x, Math.abs(bx2 - ax)), h = Math.min(canvas.height - y, Math.abs(by - ay));
+        const c2 = document.createElement("canvas"); c2.width = Math.round(w); c2.height = Math.round(h);
+        c2.getContext("2d").drawImage(canvas, x, y, w, h, 0, 0, w, h);
+        const blob = await new Promise(res => c2.toBlob(res, "image/jpeg", 0.88));
+        figImgs.push({ top: H - bx[3], blob, w: c2.width, h: c2.height });
+      }
+    }
+    pages.push({ H, W, raw, figs: figImgs });
+    page.cleanup();
+  }
+  let cover = null;
+  if (fileIdx === 0 && $("cover").checked) {
+    const page = await doc.getPage(1);
+    const v1 = page.getViewport({ scale: 1 }), view = page.getViewport({ scale: Math.min(3, 1200 / v1.width) });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(view.width); canvas.height = Math.ceil(view.height);
+    const ctx = canvas.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, canvas, viewport: view }).promise;
+    cover = await new Promise(res => canvas.toBlob(res, "image/jpeg", 0.88));
+  }
+  const n = doc.numPages;
+  await task.destroy();
+  return { pages, chars, numPages: n, cover };
+}
+
+/* ---------- rebuilding the text ---------- */
+function makeLines(raw, H) {
+  const lines = [];
+  for (const r of raw) {
+    let L = null;
+    for (let k = lines.length - 1; k >= Math.max(0, lines.length - 3); k--)
+      if (Math.abs(lines[k].y - r.y) <= Math.max(2, r.size * 0.35)) { L = lines[k]; break; }
+    if (!L) { L = { y: r.y, items: [] }; lines.push(L); }
+    L.items.push(r);
+  }
+  return lines.map(L => {
+    L.items.sort((p1, p2) => p1.x - p2.x);
+    const gaps = L.items.slice(1).map((it, k) => it.x - (L.items[k].x + L.items[k].w));
+    // letter-spaced display type ("P A R T  O N E"): only a wider-than-usual gap is a word break
+    const spaced = L.items.length >= 4 && L.items.filter(i => i.s.trim().length === 1).length >= L.items.length * 0.7;
+    const wordGap = spaced ? Math.max(median(gaps.filter(g => g > 0)) * 1.6, 1) : null;
+    const runs = []; let end = null;
+    for (const it of L.items) {
+      let t = spaced ? it.s.trim() : it.s;
+      const gap = end == null ? 0 : it.x - end;
+      if (end != null && (spaced ? gap > wordGap : gap > it.size * 0.18) && !/\s$/.test(runs.at(-1)?.t || "") && !/^\s/.test(t)) t = " " + t;
+      const last = runs.at(-1);
+      if (last && last.b === it.b && last.i === it.i) last.t += t; else runs.push({ t, b: it.b, i: it.i });
+      end = it.x + it.w;
+    }
+    runs.forEach(r => r.t = r.t.replace(/\s+/g, " "));
+    const toks = plainOf(runs).trim().split(" ");
+    if (toks.length >= 4 && toks.filter(t => t.length === 1).length >= toks.length * 0.8) {   // "P A R T O N E"
+      const joined = toks.join("").replace(/^(PART|CHAPTER|BOOK|SECTION|VOLUME|ACT|STEP)(?=[A-Z0-9])/i, "$1 ");
+      runs.splice(0, runs.length, { t: joined, b: runs[0].b, i: runs[0].i });
+    }
+    const solid = L.items.filter(i => i.s.trim());
+    return { top: H - L.y, x: L.items[0].x, size: Math.max(...solid.map(i => i.size)),
+      bold: solid.every(i => i.b), toc: solid.some(i => i.toc), runs, text: plainOf(runs).trim() };
+  }).filter(l => l.text);
+}
+
+function buildBlocks(pdf, imgStart) {
+  const { pages } = pdf;
+  // running heads/feet: short text repeated on many pages out at the page edges (e.g. the book title in the margin)
+  const edge = (it, p) => { const cx = (it.x + it.w / 2) / p.W, ty = 1 - it.y / p.H; return cx < 0.12 || cx > 0.88 || ty < 0.1 || ty > 0.9; };
+  const key = it => it.s.trim().replace(/\d+/g, "#").toLowerCase();
+  const seen = new Map();
+  pages.forEach(p => new Set(p.raw.filter(it => edge(it, p) && it.s.trim().length <= 40).map(key)).forEach(k => seen.set(k, (seen.get(k) || 0) + 1)));
+  const minRepeat = Math.max(3, pages.length * 0.25);
+  pages.forEach(p => {
+    p.lines = makeLines(p.raw.filter(it => !(edge(it, p) && ((seen.get(key(it)) || 0) >= minRepeat || /^\d{1,4}$/.test(it.s.trim())))), p.H);
+  });
+  const all = pages.flatMap(p => p.lines);
+  const weight = new Map();
+  for (const l of all) { const k = Math.round(l.size * 2) / 2; weight.set(k, (weight.get(k) || 0) + l.text.length); }
+  const body = [...weight].sort((a, b) => b[1] - a[1])[0]?.[0] || 11;
+  const bodyLines = all.filter(l => Math.round(l.size * 2) / 2 === body);
+  const boldChars = bodyLines.filter(l => l.bold).reduce((s, l) => s + l.text.length, 0);
+  const stripBold = boldChars / Math.max(1, bodyLines.reduce((s, l) => s + l.text.length, 0)) > 0.6;
+
+  // running headers / footers and page numbers
+  const band = new Map();
+  pages.forEach(p => new Set(p.lines.filter(l => l.top < p.H * 0.08 || l.top > p.H * 0.92)
+    .map(l => l.text.replace(/\d+/g, "#").toLowerCase())).forEach(k => band.set(k, (band.get(k) || 0) + 1)));
+  const isFurniture = (l, p) => (l.top < p.H * 0.08 || l.top > p.H * 0.92) &&
+    (/^(page\s*)?\d{1,4}$/i.test(l.text) || (band.get(l.text.replace(/\d+/g, "#").toLowerCase()) || 0) >= Math.max(3, pages.length * 0.3));
+
+  // heading levels relative to this PDF: biggest heading size (after the title) = h2, smaller = h3
+  const isHead = l => l.text.length < 160 && (l.size >= body * 1.25 || (l.size >= body * 1.12 && l.bold));
+  const headSizes = [...new Set(all.filter(isHead).map(l => Math.round(l.size)))].sort((a, b) => b - a);
+  const firstHeadSize = Math.round(all.find(isHead)?.size || 0);
+  const rest = headSizes.filter(s => s !== firstHeadSize || headSizes.length === 1);
+  const h2Min = (rest[0] || 0) * 0.72;
+  const blocks = [];
+  let para = null, firstHead = true, imgN = imgStart;
+  const flush = () => {
+    if (para && plainOf(para).trim()) blocks.push({ k: "p", runs: para });
+    para = null;
+  };
+  const addLine = runs => {
+    runs = runs.map(r => ({ ...r, b: stripBold ? false : r.b }));
+    if (!para) { para = runs.map(r => ({ ...r })); para[0].t = para[0].t.replace(/^\s+/, ""); return; }
+    const last = para.at(-1), first = runs[0].t.trimStart();
+    if (/[a-z]-$/.test(last.t.trimEnd()) && /^[a-z]/.test(first)) {
+      last.t = last.t.trimEnd().slice(0, -1); runs[0] = { ...runs[0], t: first };
+    } else { last.t = last.t.trimEnd(); runs[0] = { ...runs[0], t: " " + first }; }
+    for (const r of runs) { const l = para.at(-1); if (l.b === r.b && l.i === r.i) l.t += r.t; else para.push({ ...r }); }
+  };
+
+  for (const p of pages) {
+    const lines = p.lines.filter(l => !isFurniture(l, p) && !NOISE.test(l.text));
+    const bodyish = lines.filter(l => !isHead(l));
+    const xs = bodyish.map(l => l.x).sort((a, b) => a - b);
+    const margin = xs[Math.floor(xs.length / 5)] ?? 0;
+    const gaps = []; for (let k = 1; k < bodyish.length; k++) { const g = bodyish[k].top - bodyish[k - 1].top; if (g > 0 && g < body * 3) gaps.push(g); }
+    const step = median(gaps) || body * 1.3;
+    const events = [...lines.map(l => ({ t: "l", top: l.top, l })), ...p.figs.map(f => ({ t: "f", top: f.top, f }))].sort((a, b) => a.top - b.top);
+    let prevTop = null, lastHead = null;
+    for (const ev of events) {
+      if (ev.t === "f") {
+        imgN++;
+        blocks.push({ k: "img", name: `img${String(imgN).padStart(3, "0")}.jpg`, blob: ev.f.blob, w: ev.f.w, h: ev.f.h });
+        continue;
+      }
+      const l = ev.l;
+      if (l.toc) {                                    // a linked entry on the book's own contents page
+        flush();
+        if (blocks.at(-1)?.k !== "toc") blocks.push({ k: "toc", entries: [] });
+        blocks.at(-1).entries.push(l.text);
+        prevTop = l.top; lastHead = null;
+        continue;
+      }
+      if (isHead(l)) {
+        let h = l.text.replace(/^[^\w("'“‘]+\s*/, "").replace(/\s*[-–—]\s*$/, "");
+        if (!/[A-Za-z0-9]/.test(h)) continue;
+        flush();
+        const lvl = firstHead ? 1 : Math.round(l.size) >= h2Min ? 2 : 3;
+        firstHead = false;
+        const prev = blocks.at(-1);
+        if (prev && prev.k === "h" && lastHead != null && l.top - lastHead < l.size * 2.6 && prev.lvl === lvl
+            && Math.abs(l.size - prev.size) <= prev.size * 0.2) prev.text += " " + h;
+        else blocks.push({ k: "h", lvl, text: h, size: l.size });
+        lastHead = l.top; prevTop = l.top;
+        continue;
+      }
+      lastHead = null;
+      const gap = prevTop == null ? 0 : l.top - prevTop;
+      const indented = l.x - margin > body * 0.8;
+      const listy = /^(\d{1,3}[.)]|[•●▪◦–-])\s/.test(l.text);
+      if (/[.·•_]{5,}\s*\d*\s*$/.test(l.text) || /[.·•_]{3,}\s*\d+\s*$/.test(l.text)) {           // "Chapter One ........ 12" = a contents entry
+        flush();
+        if (blocks.at(-1)?.k !== "toc") blocks.push({ k: "toc", entries: [] });
+        blocks.at(-1).entries.push(l.text);
+        prevTop = l.top; continue;
+      }
+      if (para && (indented || gap > step * 1.4 || listy)) flush();
+      addLine(l.runs);
+      prevTop = l.top;
+    }
+    if (para && TERM.test(plainOf(para).trim())) flush();
+  }
+  flush();
+
+  for (let k = 0; k < blocks.length; k++) {
+    const b = blocks[k]; if (b.k !== "h") continue;
+    const q = b.text.search(/[“"]/);
+    if (q > 8 && b.text.length > 60) {
+      blocks.splice(k + 1, 0, { k: "p", runs: [{ t: b.text.slice(q).trim(), b: false, i: false }] });
+      b.text = b.text.slice(0, q).trim();
+    } else if (b.text.length > 140 || (b.text.length > 50 && /^[“"]/.test(b.text))) {
+      blocks[k] = { k: "p", runs: [{ t: b.text, b: false, i: false }] };
+    }
+  }
+
+  // drop small labels that repeat the next heading; drop a leftover contents list
+  let out = blocks.filter((b, i) => !(b.k === "p" && blocks[i + 1]?.k === "h" && norm(plainOf(b.runs)) &&
+    norm(blocks[i + 1].text).startsWith(norm(plainOf(b.runs)))));
+  // gather the book's own contents list (a "Contents" heading plus the short lines after it)
+  const cleaned = []; let skip = false;
+  const lastToc = () => { for (let k = cleaned.length - 1; k >= 0; k--) if (cleaned[k].k === "toc") return cleaned[k]; };
+  for (let bi = 0; bi < out.length; bi++) {
+    const b = out[bi];
+    const txt = b.k === "h" ? b.text : b.k === "p" ? plainOf(b.runs) : "";
+    if ((b.k === "h" || b.k === "p") && /^(table of )?contents:?$/i.test(txt.trim())) {
+      if (cleaned.at(-1)?.k !== "toc") cleaned.push({ k: "toc", entries: [] });
+      skip = true; continue;
+    }
+    if (b.k === "toc") {
+      if (cleaned.at(-1)?.k === "toc") cleaned.at(-1).entries.push(...b.entries); else cleaned.push(b);
+      skip = true; continue;
+    }
+    // a short body line just before its own heading is a label, not a contents entry
+    const label = b.k === "p" && out[bi + 1]?.k === "h" && norm(txt) && norm(out[bi + 1].text).startsWith(norm(txt));
+    if (skip && b.k === "p" && !label && txt.length < 90 && !TERM.test(txt.trim())) { lastToc().entries.push(txt); continue; }
+    if (label) continue;
+    skip = false; cleaned.push(b);
+  }
+  cleaned.forEach(b => {
+    if (b.k !== "toc") return;
+    // strip page numbers only when the list clearly uses them (most entries end in a number)
+    const numbered = b.entries.filter(e => /\s\d{1,4}$/.test(e)).length > b.entries.length * 0.6;
+    b.entries = b.entries.map(e => e.replace(/\s*[.·•_]{3,}\s*\d*\s*$/, "").replace(numbered ? /\s+\d{1,4}$/ : /$^/, "").trim())
+      .map(e => e.replace(/\s*[-–—]+$/, "")).filter(e => /[A-Za-z0-9]/.test(e));
+  });
+  // rejoin paragraphs split by a page break or picture
+  out = [];
+  for (const b of cleaned) {
+    if (b.k === "p" && out.length) {
+      let j = out.length - 1; while (j >= 0 && out[j].k === "img") j--;
+      const prev = out[j], first = plainOf(b.runs).trim();
+      if (prev?.k === "p" && !TERM.test(plainOf(prev.runs).trim()) && (/^[a-z(,;]/.test(first) || /-$/.test(plainOf(prev.runs).trim()))) {
+        const imgs = out.splice(j + 1);
+        const pr = plainOf(prev.runs).trim();
+        const r0 = { ...b.runs[0], t: b.runs[0].t.trimStart() };
+        const last = prev.runs.at(-1);
+        if (/[a-z]-$/.test(pr) && /^[a-z]/.test(first)) last.t = last.t.trimEnd().slice(0, -1);
+        else if (!/^[,;]/.test(first)) r0.t = " " + r0.t;
+        prev.runs.push(r0, ...b.runs.slice(1));
+        out.push(...imgs);
+        continue;
+      }
+    }
+    out.push(b);
+  }
+  return { blocks: out, imgN };
+}
+
+/* ---------- EPUB ---------- */
+function runsHtml(runs) {
+  return runs.map(r => { let s = esc(r.t); if (r.i) s = `<i>${s}</i>`; if (r.b) s = `<b>${s}</b>`; return s; }).join("").trim();
+}
+function blockHtml(b, src, href = id => "#" + id) {
+  if (b.k === "toc") return `<div class="contents"><p class="ctitle"><b>Contents</b></p><ul>${b.links.map(l =>
+    l.id ? `<li><a href="${href(l.id)}">${esc(l.text)}</a></li>` : `<li>${esc(l.text)}</li>`).join("")}</ul></div>`;
+  if (b.k === "h") return `<h${b.lvl} id="${b.id}">${esc(b.text)}</h${b.lvl}>`;
+  if (b.k === "img") return `<figure><img src="${src(b)}" alt="Illustration" width="${b.w}" height="${b.h}"/></figure>`;
+  return `<p>${runsHtml(b.runs)}</p>`;
+}
+const xhtml = (title, body) => `<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="en" xml:lang="en">
+<head><meta charset="utf-8"/><title>${esc(title)}</title><link rel="stylesheet" type="text/css" href="style.css"/></head>
+<body>
+${body}
+</body>
+</html>`;
+const CSS = "body{line-height:1.5;margin:0 .3em}p{margin:0 0 .8em 0;text-indent:0}h1{text-align:center;margin-top:1.5em}h2{margin-top:1.4em}h3{margin-top:1.2em;font-style:italic}figure{margin:1em 0;text-align:center}img{max-width:100%;height:auto}.cover{text-align:center;margin:0}.cover img{max-height:100vh}.contents ul{list-style:none;padding:0;margin:0 0 1.5em}.contents li{margin:.35em 0}.ctitle{margin-top:1em}";
+
+async function buildEpub(bk) {
+  const zip = new JSZip();
+  zip.file("mimetype", "application/epub+zip", { compression: "STORE" });
+  zip.file("META-INF/container.xml", `<?xml version="1.0" encoding="UTF-8"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`);
+  const O = zip.folder("OEBPS");
+  O.file("style.css", CSS);
+  const manifest = [`<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>`, `<item id="css" href="style.css" media-type="text/css"/>`];
+  const spine = [];
+  if (bk.cover) {
+    O.file("images/cover.jpg", bk.cover);
+    O.file("cover.xhtml", xhtml("Cover", `<div class="cover"><img src="images/cover.jpg" alt="Cover"/></div>`));
+    manifest.push(`<item id="cover-img" href="images/cover.jpg" media-type="image/jpeg" properties="cover-image"/>`, `<item id="cover" href="cover.xhtml" media-type="application/xhtml+xml"/>`);
+    spine.push(`<itemref idref="cover"/>`);
+  }
+  for (const b of bk.blocks) if (b.k === "img") { O.file("images/" + b.name, b.blob); manifest.push(`<item id="${b.name.replace(".", "_")}" href="images/${b.name}" media-type="image/jpeg"/>`); }
+  bk.chapters.forEach((ch, i) => {
+    const f = ch.file;
+    O.file(f, xhtml(ch.title, ch.blocks.map(b => blockHtml(b, x => "images/" + x.name, id => `${bk.fileOf.get(id)}#${id}`)).join("\n")));
+    manifest.push(`<item id="c${i + 1}" href="${f}" media-type="application/xhtml+xml"/>`);
+    spine.push(`<itemref idref="c${i + 1}"/>`);
+  });
+  const navItems = navEntries(bk).map(n => ({ lvl: n.lvl, text: n.text, href: `${bk.fileOf.get(n.id)}#${n.id}` }));
+  let nav = "<ol>", open = false;
+  navItems.forEach((n, i) => {
+    if (n.lvl === 2 && navItems.some((m, j) => j < i && m.lvl === 1)) {
+      if (!open) { nav = nav.replace(/<\/li>$/, "") + "<ol>"; open = true; }
+      nav += `<li><a href="${n.href}">${esc(n.text)}</a></li>`;
+    } else {
+      if (open) { nav += "</ol></li>"; open = false; }
+      nav += `<li><a href="${n.href}">${esc(n.text)}</a></li>`;
+    }
+  });
+  if (open) nav += "</ol></li>";
+  nav += "</ol>";
+  if (!navItems.length) nav = `<ol><li><a href="${bk.chapters[0]?.file || "ch001.xhtml"}">${esc(bk.title)}</a></li></ol>`;
+  O.file("nav.xhtml", xhtml("Contents", `<nav epub:type="toc" id="toc"><h1>Contents</h1>${nav}</nav>`));
+  const id = "urn:uuid:" + (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
+  const modified = new Date().toISOString().replace(/\.\d+Z$/, "Z");
+  O.file("content.opf", `<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid">
+<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+<dc:identifier id="bookid">${id}</dc:identifier><dc:title>${esc(bk.title)}</dc:title>${bk.author ? `<dc:creator>${esc(bk.author)}</dc:creator>` : ""}
+<dc:language>en</dc:language><meta property="dcterms:modified">${modified}</meta>${bk.cover ? `<meta name="cover" content="cover-img"/>` : ""}
+</metadata>
+<manifest>${manifest.join("")}${spine.length ? "" : ""}</manifest>
+<spine>${spine.join("")}</spine>
+</package>`);
+  return zip.generateAsync({ type: "blob", mimeType: "application/epub+zip" });
+}
+
+/* ---------- the reader's contents menu ---------- */
+// Prefer the book's own (linked) contents page: it lists exactly the pieces a reader wants to jump to.
+function navEntries(bk) {
+  const tocs = bk.blocks.filter(b => b.k === "toc" && b.links?.some(l => l.id));
+  if (!tocs.length)
+    return bk.blocks.filter(b => b.k === "h" && b.lvl <= 2).map(b => ({ lvl: b.lvl, text: b.text, id: b.id }));
+  const out = [];
+  if (tocs.length > 1) {                        // several parts, each with its own contents page: group under the part title
+    bk.blocks.forEach((b, i) => {
+      if (b.k === "h" && b.lvl === 1) out.push({ lvl: 1, text: b.text, id: b.id });
+      if (b.k === "toc" && tocs.includes(b)) b.links.forEach(l => l.id && out.push({ lvl: 2, text: l.text, id: l.id }));
+    });
+  } else {                                      // one contents page: "Part One - …" entries become groups
+    const grouped = tocs[0].links.some(l => /^(part|book|section)\b/i.test(l.text));
+    let inGroup = false;
+    tocs[0].links.forEach(l => {
+      if (!l.id) return;
+      const head = grouped && /^(part|book|section|epilogue|appendix|bibliography)\b/i.test(l.text);
+      if (head) inGroup = /^(part|book|section)\b/i.test(l.text);
+      out.push({ lvl: head || !inGroup ? 1 : 2, text: l.text, id: l.id });
+    });
+  }
+  return out;
+}
+
+/* ---------- linking the book's own contents page ---------- */
+const words = s => s.toLowerCase().replace(/[.'’]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+function linkContents(blocks) {
+  const heads = blocks.map((b, i) => ({ b, i })).filter(x => x.b.k === "h");
+  let total = 0;
+  const find = (text, from) => {
+    const cands = [...new Set([text, text.replace(/\([^)]*\)/g, " "), text.replace(/\s+[-–—]\s+.*$/, ""), text.replace(/\s+by\s+.*$/i, "")]
+      .map(words))].filter(n => n.length >= 3);
+    for (let j = from; j < Math.min(heads.length, from + 80); j++) {
+      const h = words(heads[j].b.text);
+      for (const n of cands) if (h === n || h.startsWith(n + " ") || (n.startsWith(h + " ") && h.length >= 4)) return j;
+    }
+    return -1;
+  };
+  for (let t = blocks.length - 1; t >= 0; t--) {
+    const b = blocks[t]; if (b.k !== "toc") continue;
+    let ptr = heads.findIndex(x => x.i > t); b.links = [];
+    if (ptr < 0) { blocks.splice(t, 1); continue; }
+    for (let e = 0; e < b.entries.length; e++) {
+      let text = b.entries[e], m = find(text, ptr);
+      if (m < 0 && e + 1 < b.entries.length) {                     // an entry that wrapped onto two lines
+        const two = text + " " + b.entries[e + 1], m2 = find(two, ptr);
+        if (m2 >= 0) { text = two; m = m2; e++; }
+      }
+      // pull in following lines that are the rest of the same (wrapped) heading
+      while (m >= 0 && e + 1 < b.entries.length) {
+        const more = text + " " + b.entries[e + 1], h = words(heads[m].b.text), n = words(more);
+        if (h === n || h.startsWith(n + " ")) { text = more; e++; } else break;
+      }
+      let back = -1;
+      if (m < 0) back = find(text, 0);                              // a section that comes before the contents page
+      b.links.push({ text, id: m >= 0 ? heads[m].b.id : back >= 0 ? heads[back].b.id : null });
+      if (m >= 0) ptr = m + 1;
+      if (m >= 0 || back >= 0) total++;
+    }
+    if (!b.links.some(l => l.id)) blocks.splice(t, 1);           // nothing matched: drop it rather than show junk
+  }
+  return total;
+}
+
+/* ---------- convert ---------- */
+async function convert() {
+  $("convert").disabled = true;
+  try {
+    if (!window.JSZip) throw new Error("The zip library didn't load. Check your connection and reload.");
+    const title = $("title").value.trim() || guessTitle(files[0].name), author = $("author").value.trim();
+    let blocks = [], imgN = 0, cover = null, totalPages = 0;
+    const warns = [];
+    for (let i = 0; i < files.length; i++) {
+      const pdf = await readPdf(files[i], i, (m, f) => progress(m, (i + f) / files.length));
+      totalPages += pdf.numPages;
+      if (pdf.chars < pdf.numPages * 40) { warns.push(`${files[i].name} looks scanned (pictures of pages, not text). Scan support is coming next; for now it was skipped.`); continue; }
+      if (pdf.cover) cover = pdf.cover;
+      const r = buildBlocks(pdf, imgN);
+      imgN = r.imgN; blocks.push(...r.blocks);
+    }
+    if (!blocks.length) throw Object.assign(new Error(warns[0] || "No readable text was found in these PDFs."), { friendly: true });
+    let hid = 0; blocks.forEach(b => { if (b.k === "h") b.id = "h" + (++hid); });
+    const linked = linkContents(blocks);
+    const h1s = blocks.filter(b => b.k === "h" && b.lvl === 1).length;
+    const splitLvl = h1s > 1 ? 1 : 2;
+    const chapters = [];
+    for (const b of blocks) {
+      if (!chapters.length || (b.k === "h" && b.lvl <= splitLvl && chapters.at(-1).blocks.length && !(chapters.at(-1).blocks.every(x => x.k === "h"))))
+        chapters.push({ title: b.k === "h" ? b.text : title, blocks: [] });
+      chapters.at(-1).blocks.push(b);
+    }
+    const fileOf = new Map();
+    chapters.forEach((ch, i) => { ch.file = `ch${String(i + 1).padStart(3, "0")}.xhtml`; ch.blocks.forEach(b => { if (b.id) fileOf.set(b.id, ch.file); }); });
+    progress("Binding the book…", 1);
+    book = { title, author, blocks, chapters, cover, warns, totalPages, imgN, linked, fileOf };
+    book.epub = await buildEpub(book);
+    showResult();
+    progress("Done.", null);
+  } catch (err) {
+    progress((err?.friendly ? "" : "Something went wrong: ") + (err?.message || err), null);
+  } finally { $("convert").disabled = false; }
+}
+$("convert").addEventListener("click", convert);
+
+function showResult() {
+  const nWords = book.blocks.filter(b => b.k === "p").reduce((s, b) => s + plainOf(b.runs).split(/\s+/).length, 0);
+  const heads = book.blocks.filter(b => b.k === "h").length;
+  $("rtitle").textContent = book.title;
+  const kb = Math.round(book.epub.size / 1024);
+  $("stats").innerHTML = [[book.totalPages, "PDF pages"], [nWords.toLocaleString(), "words"], [heads, "headings"], [book.imgN, "pictures"], [book.linked, "contents links"]]
+    .map(([v, l]) => `<div><b>${esc(String(v))}</b><span>${l}</span></div>`).join("") + `<div><b>${kb.toLocaleString()} KB</b><span>EPUB size</span></div>`;
+  $("warns").innerHTML = book.warns.map(w => `<p class="warn">${esc(w)}</p>`).join("");
+  $("toc").innerHTML = navEntries(book).map(n => `<li class="${n.lvl === 2 ? "sub" : ""}">${esc(n.text)}</li>`).join("");
+  document.querySelectorAll("#preview img").forEach(im => URL.revokeObjectURL(im.src));
+  const urls = new Map();
+  const src = b => { if (!urls.has(b.name)) urls.set(b.name, URL.createObjectURL(b.blob)); return urls.get(b.name); };
+  $("preview").innerHTML = (book.cover ? `<figure><img src="${URL.createObjectURL(book.cover)}" alt="Cover"/></figure>` : "") +
+    book.blocks.map(b => blockHtml(b, src)).join("\n");
+  $("preview").parentElement.scrollTop = 0;
+  $("empty").hidden = true; $("result").hidden = false;
+  $("save").hidden = !downloads;
+  $("saveNote").textContent = downloads ? "On iPhone, choose Books from the share sheet. On a Mac, double-click the file."
+    : "Downloads aren't available in this view. Open this page in claude.ai to save the EPUB.";
+  $("result").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+
+$("preview").addEventListener("click", e => {
+  const a = e.target.closest("a[href^='#']"); if (!a) return;
+  e.preventDefault();
+  document.getElementById(a.getAttribute("href").slice(1))?.scrollIntoView({ block: "start" });
+});
+$("save").addEventListener("click", async () => {
+  if (!book || !downloads) return;
+  const name = book.title.replace(/[\\/:*?"<>|]+/g, "").trim() + ".epub";
+  try { await downloads.save({ filename: name, data: book.epub }); $("saveNote").textContent = "Saved. On iPhone, pick Books from the share sheet."; }
+  catch (e) {
+    const c = e?.code;
+    $("saveNote").textContent = c === "declined" ? "Save cancelled." : c === "rate_limited" ? "A save prompt is already open; try again in a moment."
+      : c === "host_unavailable" ? "This app can't save files here. Open the page in a browser to save it." : "Couldn't save the file here.";
+  }
+});
+$("again").addEventListener("click", () => {
+  files = []; book = null; $("title").value = ""; renderFiles();
+  $("result").hidden = true; $("empty").hidden = false; progress("", null);
+  window.scrollTo(0, 0);
+});
+
+(async () => { try { downloads = await window.claude?.use?.("downloads"); } catch { downloads = null; } if (book) showResult(); })();
+}
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+</body>
+</html>
